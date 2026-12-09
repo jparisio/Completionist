@@ -18,6 +18,12 @@ import steamCompletedImage from "../assets/steam-completed.svg";
 
 const REQUEST_BATCH_SIZE = 100;
 const STYLE_ID = "completionist-overlay-style";
+const COLLECTION_ATTR = "data-completionist-perfect";
+const COLLECTION_MARK_THROTTLE_MS = 150;
+
+let perfectAppIdSet = new Set<number>();
+let collectionObserver: MutationObserver | null = null;
+let collectionMarkTimer: ReturnType<typeof setTimeout> | null = null;
 
 // ---------- Settings types & constants ----------
 
@@ -214,6 +220,73 @@ async function scanPlatinums(
 
 // ---------- CSS overlay ----------
 
+function isPerfectCollection(collection: {
+  allApps: { appid: number }[];
+}): boolean {
+  const apps = collection.allApps ?? [];
+  return apps.length > 0 && apps.every((a) => perfectAppIdSet.has(a.appid));
+}
+
+function markCollectionTiles() {
+  try {
+    const doc = findSP().window.document;
+    const perfectNames = new Set(
+      (window.collectionStore?.userCollections ?? [])
+        .filter(isPerfectCollection)
+        .map((c) => c.displayName),
+    );
+    for (const link of doc.querySelectorAll(
+      '[role="link"][aria-labelledby]',
+    )) {
+      const label = doc.getElementById(
+        link.getAttribute("aria-labelledby") ?? "",
+      );
+      const name = label?.firstElementChild?.textContent ?? "";
+      const perfect = perfectNames.has(name);
+      if (perfect !== link.hasAttribute(COLLECTION_ATTR)) {
+        link.toggleAttribute(COLLECTION_ATTR, perfect);
+      }
+    }
+  } catch (e) {
+    console.error("Completionist: markCollectionTiles failed:", e);
+  }
+}
+
+function startCollectionObserver() {
+  try {
+    const doc = findSP().window.document;
+    collectionObserver = new MutationObserver(() => {
+      if (collectionMarkTimer) return;
+      collectionMarkTimer = setTimeout(() => {
+        collectionMarkTimer = null;
+        markCollectionTiles();
+      }, COLLECTION_MARK_THROTTLE_MS);
+    });
+    collectionObserver.observe(doc.body, { childList: true, subtree: true });
+    markCollectionTiles();
+  } catch (e) {
+    console.error("Completionist: startCollectionObserver failed:", e);
+  }
+}
+
+function stopCollectionObserver() {
+  collectionObserver?.disconnect();
+  collectionObserver = null;
+  if (collectionMarkTimer) {
+    clearTimeout(collectionMarkTimer);
+    collectionMarkTimer = null;
+  }
+  try {
+    for (const link of findSP().window.document.querySelectorAll(
+      `[${COLLECTION_ATTR}]`,
+    )) {
+      link.removeAttribute(COLLECTION_ATTR);
+    }
+  } catch (e) {
+    console.error("Completionist: stopCollectionObserver failed:", e);
+  }
+}
+
 function installOverlayStyle(platinumAppIds: number[], settings: Settings) {
   const doc = findSP().window.document;
   let el = doc.getElementById(STYLE_ID) as HTMLStyleElement | null;
@@ -222,6 +295,9 @@ function installOverlayStyle(platinumAppIds: number[], settings: Settings) {
     el.id = STYLE_ID;
     doc.head.appendChild(el);
   }
+
+  perfectAppIdSet = new Set(platinumAppIds);
+  markCollectionTiles();
 
   if (platinumAppIds.length === 0) {
     el.textContent = "";
@@ -233,11 +309,12 @@ function installOverlayStyle(platinumAppIds: number[], settings: Settings) {
 
   const afterSel = platinumAppIds
     .flatMap((id) => [
-      `[role="link"] > :has(img[src*="/apps/${id}/"])::after`,
-      `[role="link"] > :has(img[src*="/assets/${id}/"])::after`,
-      `[role="link"] > :has(img[src*="/customimages/${id}p"])::after`,
-      `[role="link"] > :has(img[src*="/customimages/${id}l"])::after`,
+      `[role="link"]:not([aria-labelledby]) > :has(img[src*="/apps/${id}/"])::after`,
+      `[role="link"]:not([aria-labelledby]) > :has(img[src*="/assets/${id}/"])::after`,
+      `[role="link"]:not([aria-labelledby]) > :has(img[src*="/customimages/${id}p"])::after`,
+      `[role="link"]:not([aria-labelledby]) > :has(img[src*="/customimages/${id}l"])::after`,
     ])
+    .concat(`[role="link"][${COLLECTION_ATTR}] > :first-child::after`)
     .join(",\n");
 
   el.textContent = `
@@ -362,13 +439,15 @@ function Content() {
             />
           </div>
         </PanelSectionRow>
-        <PanelSectionRow>
-          <ButtonItem layout="below" onClick={() => chooseCustomIcon()}>
-            {state.customIconUrl
-              ? "Change Custom Image"
-              : "Choose Custom Image"}
-          </ButtonItem>
-        </PanelSectionRow>
+        {state.settings.icon === "custom" && (
+          <PanelSectionRow>
+            <ButtonItem layout="below" onClick={() => chooseCustomIcon()}>
+              {state.customIconUrl
+                ? "Change Custom Image"
+                : "Choose Custom Image"}
+            </ButtonItem>
+          </PanelSectionRow>
+        )}
         {state.iconError && (
           <PanelSectionRow>
             <div style={{ color: "tomato" }}>{state.iconError}</div>
@@ -457,6 +536,7 @@ export default definePlugin(() => {
         console.error("Completionist: background scan failed:", e),
       );
       startAchievementListener();
+      startCollectionObserver();
     });
 
   return {
@@ -467,6 +547,7 @@ export default definePlugin(() => {
     onDismount() {
       console.log("Completionist unloading");
       stopAchievementListener();
+      stopCollectionObserver();
       removeOverlayStyle();
     },
   };

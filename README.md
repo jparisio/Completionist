@@ -13,6 +13,7 @@ Scans your Steam library against Steam's own achievement data and renders a badg
 - **Automatic detection.** Scans on plugin load; trophies appear instantly on subsequent boots (cached to disk).
 - **Live updates.** Subscribes to Steam's achievement-change events — the moment you unlock the final achievement for a game, its trophy appears on its tiles without you doing anything.
 - **Choose your icon.** Steam's official Completed icon (default), a platinum trophy, or upload your own image (PNG, JPG, GIF, WEBP or SVG).
+- **Perfect collections.** A collection cover gets the badge only when every game in it is perfect.
 - **Configurable position.** Choose any of the four tile corners (bottom-left by default).
 - **Three sizes.** Small (default) / Medium / Large.
 - **Tilts and scales with focus** so the trophy matches Steam's native tile animations.
