@@ -23,6 +23,11 @@ interface Window {
     GetAchievementProgress(appid: number): number;
     RequestCacheUpdate(): Promise<void>;
     m_mapQueuedCacheMisses: Map<number, boolean>;
+    m_CMInterface?: {
+      steamid?: {
+        ConvertTo64BitString(): string;
+      };
+    };
     m_achievementProgress?: {
       mapCache: Map<number, AchievementCacheEntry>;
     };

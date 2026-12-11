@@ -47,7 +47,7 @@ Settings are saved to disk and persist across reboots.
 
 Steam's UI keeps an in-memory cache of your achievement progress at `window.appAchievementProgressCache`. For each game in your library, Completionist queues any game Steam hasn't cached yet and fetches their achievement progress in batches (`RequestCacheUpdate`). A game where `all_unlocked` is `true` gets its `appid` added to the perfect-game set, which is then used to drive a CSS rule that injects a badge `::after` pseudo-element on matching tiles.
 
-Detailed write-up of the architecture is in the source — see [`src/index.tsx`](src/index.tsx).
+The source is split by responsibility under [`src/`](src/): scanning (`scanner.ts`), badge CSS (`overlay.ts`), collections (`collections.ts`), Steam readiness (`steam.ts`) and the panel UI (`components/`).
 
 ## Compatibility & known limitations
 
@@ -66,7 +66,7 @@ pnpm run build
 ./cli/decky plugin build .
 ```
 
-Plugin source lives in [`src/index.tsx`](src/index.tsx); Python backend (for disk persistence) in [`main.py`](main.py).
+Plugin source lives in [`src/`](src/); Python backend (for disk persistence) in [`main.py`](main.py).
 
 ## Credits
 
